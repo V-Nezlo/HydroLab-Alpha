@@ -3,7 +3,10 @@
 
 #include <core/Blackboard.hpp>
 #include <memory>
+#include <string>
 #include <type_traits>
+
+
 
 /// \brief Обертка над BB, описывающая одну запись
 template<typename T>

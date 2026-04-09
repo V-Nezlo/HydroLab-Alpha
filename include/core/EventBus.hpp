@@ -1,16 +1,18 @@
 #pragma once
 
 #include <any>
-#include <mutex>
+#include <atomic>
+#include <condition_variable>
+#include <functional>
 #include <iostream>
+#include <mutex>
+#include <optional>
 #include <queue>
 #include <string>
 #include <string_view>
-#include <unordered_map>
-#include <functional>
-#include <optional>
-#include <vector>
 #include <thread>
+#include <unordered_map>
+#include <vector>
 
 enum class EventType : uint64_t {
 	PumpSetState,
@@ -27,13 +29,22 @@ class EventBus {
 public:
 	void sendEvent(EventType aEv, std::any aValue)
 	{
-		queue.push(std::make_pair(aEv, aValue));
+		{
+			std::lock_guard lock(mutex);
+			queue.push(std::make_pair(aEv, aValue));
+		}
+		cond.notify_one();
 	}
 
 	void start()
 	{
 		thread = std::thread(&EventBus::threadFunction, this);
 		thread.detach();
+	}
+
+	void stop()
+	{
+		started = false;
 	}
 
 	void registerObserver(EventBusObserver *aObs)
@@ -46,15 +57,35 @@ private:
 
 	std::vector<EventBusObserver *> observers;
 	std::queue<std::pair<EventType, std::any>> queue;
+	std::condition_variable cond;
+	std::mutex mutex;
+
+	bool started;
 
 	void threadFunction()
 	{
-		if (!queue.empty()) {
-			auto event = queue.front();
-			queue.pop();
+		while (true) {
+			std::pair<EventType, std::any> entry;
+			bool updated = true;
 
-			for (auto &pos : observers) {
-				pos->handleEvent(event.first, event.second);
+			{
+				std::unique_lock lock(mutex);
+				cond.wait(lock, [this] { return !queue.empty() || !started; });
+
+				if (!started && queue.empty()) {
+					break;
+				}
+
+				if (!queue.empty()) {
+					entry = queue.front();
+					queue.pop();
+				}
+			}
+
+			if (updated) {
+				for (auto &pos : observers) {
+					pos->handleEvent(entry.first, entry.second);
+				}
 			}
 		}
 	}
