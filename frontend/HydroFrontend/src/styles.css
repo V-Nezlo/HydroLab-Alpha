@@ -133,6 +133,20 @@ button {
   gap: 0.6rem;
 }
 
+.calibration-control {
+  grid-template-columns: minmax(120px, 1fr) minmax(120px, 1fr) auto auto;
+}
+
+.calibration-field {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+  font-size: 0.72rem;
+  color: rgba(173, 201, 198, 0.7);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
 .setting-control input,
 .setting-control select,
 .setting-control textarea {
@@ -165,6 +179,13 @@ button {
 .apply-btn {
   background: #2cd2aa;
   color: #031116;
+  white-space: nowrap;
+}
+
+.ghost-btn {
+  background: rgba(17, 33, 39, 0.7);
+  border: 1px solid rgba(82, 147, 140, 0.45);
+  color: rgba(220, 240, 236, 0.92);
   white-space: nowrap;
 }
 
@@ -202,5 +223,14 @@ button {
 @media (max-width: 720px) {
   .settings-row {
     grid-template-columns: 1fr;
+  }
+
+  .calibration-control {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .calibration-control .apply-btn,
+  .calibration-control .ghost-btn {
+    width: 100%;
   }
 }

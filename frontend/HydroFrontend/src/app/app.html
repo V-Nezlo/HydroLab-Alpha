@@ -48,22 +48,22 @@
             </div>
           </div>
 
-          <div class="tank-stack">
-            <div class="flow-arrows" aria-hidden="true">
-              <span class="arrow arrow-down" [class.active]="isFlooding()"></span>
-              <span class="arrow arrow-up" [class.active]="!isFlooding()"></span>
-            </div>
-            <div class="tank-outline" aria-label="Tank value">
-              <span class="value-label">{{ formatLitreValue(litreMeter().tankValue) }}</span>
-            </div>
+          <div class="full-meter">
+            <span class="panel-title">Объем</span>
+            <span class="value-label">{{ formatLitreValue(litreMeter().fullValue) }}</span>
           </div>
         </div>
 
-        <div class="water-stage">
-          <div class="hydro-panel" [ngClass]="isFlooding() ? 'fillLoop' : 'drainLoop'">
-            <div class="pipe-outline" aria-label="Tube value">
-              <span class="value-label">{{ formatLitreValue(litreMeter().tubeValue) }}</span>
-            </div>
+        <div class="litre-stage">
+          <div class="pipe-outline" aria-label="Tube value">
+            <span class="value-label">{{ formatLitreValue(litreMeter().tubeValue) }}</span>
+          </div>
+          <div class="flow-connector" aria-hidden="true">
+            <span class="arrow arrow-up" *ngIf="isFlooding()"></span>
+            <span class="arrow arrow-down" *ngIf="!isFlooding()"></span>
+          </div>
+          <div class="tank-outline" aria-label="Tank value">
+            <span class="value-label">{{ formatLitreValue(litreMeter().tankValue) }}</span>
           </div>
         </div>
       </div>
@@ -90,6 +90,30 @@
           <h2>Config</h2>
           <p class="settings-help">Настраивается всегда</p>
         </div>
+        <ng-container *ngIf="selectedDevice().id === 'litreMeter'; else regularConfig">
+          <div class="settings-group" *ngIf="litreMeterCalibrationRows().length; else noConfig">
+            <div class="settings-row calibration-row" *ngFor="let row of litreMeterCalibrationRows()">
+              <div class="setting-label">
+                <span>Калибровка {{ row.index }}</span>
+                <span class="setting-key">{{ row.level.key }}</span>
+                <span class="setting-key">{{ row.litre.key }}</span>
+              </div>
+              <div class="setting-control calibration-control">
+                <label class="calibration-field">
+                  <span>Level</span>
+                  <input type="number" [value]="entryDraftValue(row.level)" (input)="onEntryInput(row.level, $event)" />
+                </label>
+                <label class="calibration-field">
+                  <span>Litre</span>
+                  <input type="number" [value]="entryDraftValue(row.litre)" (input)="onEntryInput(row.litre, $event)" />
+                </label>
+                <button class="ghost-btn inline" type="button" (click)="loadCalibrationRow(row)">Загрузить</button>
+                <button class="apply-btn inline" type="button" (click)="saveCalibrationRow(row)">Сохранить</button>
+              </div>
+            </div>
+          </div>
+        </ng-container>
+        <ng-template #regularConfig>
         <div class="settings-group" *ngIf="settingsEntries('config').length; else noConfig">
           <div class="settings-row" *ngFor="let entry of settingsEntries('config')">
             <div class="setting-label">
@@ -148,6 +172,7 @@
             </div>
           </div>
         </div>
+        </ng-template>
         <ng-template #noConfig>
           <div class="empty-state">Нет доступных настроек</div>
         </ng-template>

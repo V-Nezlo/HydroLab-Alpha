@@ -49,8 +49,8 @@ static const std::string kTelemBridgeStatus  = kBridgeDev + kRsPostfix + ".statu
 static const std::string kLitreMeterFullVal  = kLitreMeterDev + kIntPostfix + ".fullValue";
 static const std::string kLitreMeterTankVal  = kLitreMeterDev + kIntPostfix + ".tankValue";
 static const std::string kLitreMeterTubeVal  = kLitreMeterDev + kIntPostfix + ".tubeValue";
-static const std::string kLitreMeterCalibLit = kLitreMeterDev + kConfigPostfix + "calLitre"; // Калибровочное значение литров
-static const std::string kLitreMeterCalibLev = kLitreMeterDev + kConfigPostfix + "calLevel"; // Калибровочное значение уровня
+static const std::string kLitreMeterCalibLit = kLitreMeterDev + kConfigPostfix + ".calLitre"; // Калибровочное значение литров
+static const std::string kLitreMeterCalibLev = kLitreMeterDev + kConfigPostfix + ".calLevel"; // Калибровочное значение уровня
 // Параметры
 static const std::string kLampEnabled        = kLampDev + kConfigPostfix + ".enabled"; // bool
 static const std::string kLampOnTime         = kLampDev + kConfigPostfix + ".onTime"; // secs

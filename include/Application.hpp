@@ -7,6 +7,7 @@
 #include "DrogonApp.hpp"
 #include "HttpFilter.hpp"
 #include "LampController.hpp"
+#include "LitreMeter.hpp"
 #include "MicroDeviceHub.hpp"
 #include "PumpController.hpp"
 #include "RadioHandler.hpp"
@@ -50,6 +51,8 @@ class Application {
 	LampController lampControl;
 	MicroDeviceHub uDevices;
 
+	LitreMeter litreMeter;
+
 	std::shared_ptr<BackWebSocket> sock;
 	std::shared_ptr<BackRestController> rest;
 	std::shared_ptr<HardeningFilter> filter;
@@ -74,6 +77,7 @@ public:
 		lampControl{bb, bus},
 
 		uDevices{bb},
+		litreMeter{bb},
 
 		sock{std::make_shared<BackWebSocket>()},
 		rest{std::make_shared<BackRestController>()},
@@ -102,7 +106,10 @@ public:
 		radioHandler.start();
 		drogonApp.start();
 		monitor.invoke();
+		litreMeter.recalculate();
+
 		testPacket();
+		testPacket2();
 
 		bb->printAllKeys();
 
@@ -138,6 +145,32 @@ public:
 		telem.ph = 7.5f;
 		telem.ppm = 700;
 		telem.waterLevel = 70;
+		telem.turbidimeter = 100;
+
+		telem.pumpStatus = static_cast<HydroRS::PumpStatus>(0);
+		telem.lampStatus = static_cast<HydroRS::LampStatus>(HydroRS::LampStatus::AcNotPresent);
+		telem.waterLevelStatus = static_cast<HydroRS::WaterLevelStatus>(0);
+		telem.ppmStatus = static_cast<HydroRS::PPMStatus>(0);
+		telem.phStatus = static_cast<HydroRS::PHStatus>(0);
+		telem.upperStatus = static_cast<HydroRS::UpperStatus>(0);
+		telem.temperatureStatus = static_cast<HydroRS::TemperatureStatus>(0);
+		telem.turbidimeterStatus = static_cast<HydroRS::TurbidimeterStatus>(0);
+
+		telemPipe.set(telem);
+	}
+
+	void testPacket2()
+	{
+		BlackboardEntry<HydroRS::MultiControllerTelem> telemPipe{Names::kTelemPipe, bb};
+		HydroRS::MultiControllerTelem telem;
+		telem.pumpState = true;
+		telem.lampState = false;
+		telem.upperState = false;
+		telem.flowDetector = false;
+		telem.temperature = 13.f;
+		telem.ph = 7.5f;
+		telem.ppm = 700;
+		telem.waterLevel = 71;
 		telem.turbidimeter = 100;
 
 		telem.pumpStatus = static_cast<HydroRS::PumpStatus>(0);

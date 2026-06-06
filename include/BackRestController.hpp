@@ -59,7 +59,7 @@ public:
 					if (auto v = bb->get<int>(key)) result[key] = v.value();
 
 				} else if (bb->isType<float>(key)) {
-					if (auto v = bb->get<unsigned>(key)) result[key] = v.value();
+					if (auto v = bb->get<float>(key)) result[key] = v.value();
 
 				} else if (bb->isType<std::string>(key)) {
 					if (auto v = bb->get<std::string>(key)) result[key] = v.value();

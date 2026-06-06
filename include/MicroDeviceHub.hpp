@@ -46,7 +46,7 @@ public:
 		list.emplace(Temperature, UDevice{Names::kTemperatureDev, aBb});
 		list.emplace(UpperLevel, UDevice{Names::kUpperLevelDev, aBb});
 		list.emplace(System, UDevice{Names::kSystemDev, aBb});
-		list.emplace(FlowDetector, UDevice{Names::kFlowDetectorDev}, aBb);
+		list.emplace(FlowDetector, UDevice{Names::kFlowDetectorDev, aBb});
 
 		bridgeStatus.subscribe(this);
 		telemPipe.subscribe(this);

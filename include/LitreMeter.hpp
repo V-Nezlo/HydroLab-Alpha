@@ -7,11 +7,12 @@
 #include "core/Types.hpp"
 #include "logger/Logger.hpp"
 #include <algorithm>
-#include <cstdint>
+#include <cmath>
 #include <memory>
 #include <string>
 
 /// \brief Вычислитель литраха рабочего тела и бака
+/// Получается полноценный модуль который слишком большой чтобы быть UDevice
 class LitreMeter : public AbstractEntryObserver {
 	struct CalibEntry {
 		float level;
@@ -41,7 +42,7 @@ public:
 		{
 			{Names::getValueNameByDevice(Names::kWaterLevelDev), aBb},
 			{Names::getValueNameByDevice(Names::kFlowDetectorDev), aBb},
-			{"calibTableOutdated, aBb"},
+			{"calibTableOutdated", aBb},
 			{Names::kPumpPlainType, aBb}
 		},
 		outKeys
@@ -58,9 +59,19 @@ public:
 		calibTable.reserve(16);
 	}
 
+	bool recalculate()
+	{
+		return recalculateTable();
+	}
+
 	// AbstractEntryObserver interface
 	void onEntryUpdated(std::string_view entry, const std::any &value) override
 	{
+		// Поскольку отдельного потока нет я буду проверять существование записей BB тут
+		if (!inKeys.flowDetector.present()) {
+			return;
+		}
+
 		if (entry == inKeys.waterLevel.getName()) {
 			const float level = std::any_cast<float>(value);
 			const float litres = levelToLitres(level);

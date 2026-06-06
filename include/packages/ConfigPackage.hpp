@@ -52,8 +52,8 @@ struct ConfigPackage {
 			const float level = static_cast<float>(i * 10);
 			const float litre = static_cast<float>(i * 3);
 			const std::string number = std::to_string(i);
-			manager.registerSetting(Names::kLitreMeterCalibLev + number, SettingType::FLOAT, level, "Calibration point #" + number + " water level");
-			manager.registerSetting(Names::kLitreMeterCalibLit + number, SettingType::FLOAT, litre, "Calibration point #" + number + " litres");
+			manager.registerSetting(Names::kLitreMeterCalibLev + number, SettingType::FLOAT, level, "Calibration point " + number + " water level");
+			manager.registerSetting(Names::kLitreMeterCalibLit + number, SettingType::FLOAT, litre, "Calibration point " + number + " litres");
 		}
 	}
 

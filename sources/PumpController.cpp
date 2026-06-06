@@ -86,7 +86,8 @@ bool PumpController::ready() const
 	}
 
 	// Провалидирую все требуемые настройки
-	if (enabledB && statusB && modeB && stateB && desiredStateB && pumpOnTimeB && pumpOffTimeB && upperStateB && swingTimeB && validTimeB && maxFloodTimeB && plainTypeB && swingStateB && maintanceB && pumpFound) {
+	if (enabledB && statusB && modeB && stateB && desiredStateB && pumpOnTimeB && pumpOffTimeB && upperStateB
+		&& swingTimeB && validTimeB && maxFloodTimeB && plainTypeB && swingStateB && maintanceB && pumpFound) {
 		HYDRO_LOG_INFO("Pump Controller ready!");
 		return true;
 	} else {

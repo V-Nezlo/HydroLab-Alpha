@@ -35,9 +35,11 @@ bool SettingsManager::load()
 	bool isFileExist = std::filesystem::exists(filename);
 	bool isSchemaValid = true;
 	bool result = true;
+	bool needSave = false;
 
 	if (!isFileExist) {
 		std::cout << "Config not found. Creating default config.\n";
+		needSave = true;
 	} else {
 		try {
 			std::ifstream file(filename);
@@ -46,8 +48,8 @@ bool SettingsManager::load()
 
 			if (!isSchemaValid) {
 				std::cout << "Schema mismatch. Recreating config with defaults.\n";
+				needSave = true;
 			} else {
-				// Подмешиваем значения если файл есть и он валиден
 				if (config.contains("values") && config["values"].is_object()) {
 					for (auto &[key, jval] : config["values"].items()) {
 						if (!schema.contains(key))
@@ -60,28 +62,23 @@ bool SettingsManager::load()
 								case SettingType::BOOL:
 									effective[key] = jval.get<bool>();
 									break;
-
 								case SettingType::INT:
 									effective[key] = jval.get<int>();
 									break;
-
 								case SettingType::FLOAT:
 									effective[key] = jval.get<float>();
 									break;
-
 								case SettingType::STRING:
 									effective[key] = jval.get<std::string>();
 									break;
-
 								case SettingType::SECONDS:
-									// Fallthrough
 								case SettingType::MSECONDS:
-									// Сериализация в int
 									effective[key] = jval.get<int>();
 									break;
 							}
 						} catch (...) {
 							effective[key] = def.defaultValue;
+							needSave = true;
 						}
 					}
 				}
@@ -92,6 +89,7 @@ bool SettingsManager::load()
 		} catch (const std::exception &e) {
 			std::cerr << "Error loading config: " << e.what() << "\n";
 			result = false;
+			needSave = true;
 		}
 	}
 
@@ -99,7 +97,11 @@ bool SettingsManager::load()
 	writeToBlackboard(effective);
 
 	initialized = true;
-	std::cout << "Config loaded successfully.\n";
+
+	if (needSave) {
+		result = save() && result;
+	}
+
 	return result;
 }
 

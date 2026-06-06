@@ -38,6 +38,7 @@ interface SystemState {
 }
 
 interface LitreMeterState {
+  fullValue: unknown;
   tankValue: unknown;
   tubeValue: unknown;
 }
@@ -55,6 +56,12 @@ interface SettingsDevice {
   id: string;
   name: string;
   entries: SettingsEntry[];
+}
+
+interface CalibrationRow {
+  index: number;
+  level: SettingsEntry;
+  litre: SettingsEntry;
 }
 
 interface WriteEntryResult {
@@ -195,6 +202,7 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
   });
 
   readonly litreMeter = signal<LitreMeterState>({
+    fullValue: null,
     tankValue: null,
     tubeValue: null
   });
@@ -208,6 +216,7 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
   readonly entryValues = signal<Record<string, unknown>>({});
   readonly entryDrafts = signal<Record<string, unknown>>({});
   readonly entryDirty = signal<Record<string, boolean>>({});
+  readonly litreMeterCalibrationRows = signal<CalibrationRow[]>([]);
 
   readonly settingsDevices: SettingsDevice[] = [
     {
@@ -298,7 +307,8 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
       name: 'Система',
       entries: [{ key: 'system.config.maintance', label: 'Режим обслуживания', section: 'config', type: 'bool' }]
     },
-    { id: 'multiController', name: 'Контроллер', entries: [] }
+    { id: 'multiController', name: 'Контроллер', entries: [] },
+    { id: 'litreMeter', name: 'Литрометр', entries: [] }
   ];
 
   private telemetrySocket?: WebSocket;
@@ -313,6 +323,7 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
   private readonly tickerQueueLimit = 200;
   private readonly maxListEntryCount = 64;
   private readonly maxMacEntryCount = 6;
+  private readonly maxCalibrationEntryCount = 64;
   private toastTimerId?: ReturnType<typeof setTimeout>;
 
   @ViewChild('tickerContainer')
@@ -531,6 +542,10 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     const draft = this.entryDrafts()[entry.key];
+    if (this.isEmptyDraft(entry, draft)) {
+      this.handleEmptyDraft(entry);
+      return;
+    }
     const value = this.parseDraft(entry, draft);
     const result = await this.setEntryValue(entry.key, value);
     if (!result.isSuccess) {
@@ -544,6 +559,35 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
     } else {
       this.applyEntryValue(entry.key, value, true);
     }
+  }
+
+  async saveCalibrationRow(row: CalibrationRow): Promise<void> {
+    const levelDraft = this.entryDrafts()[row.level.key];
+    const litreDraft = this.entryDrafts()[row.litre.key];
+    if (this.isEmptyDraft(row.level, levelDraft)) {
+      this.handleEmptyDraft(row.level);
+      return;
+    }
+    if (this.isEmptyDraft(row.litre, litreDraft)) {
+      this.handleEmptyDraft(row.litre);
+      return;
+    }
+    const levelValue = this.parseDraft(row.level, levelDraft);
+    const litreValue = this.parseDraft(row.litre, litreDraft);
+    const result = await this.setEntriesValue({
+      [row.level.key]: levelValue,
+      [row.litre.key]: litreValue
+    });
+    if (!result.isSuccess) {
+      this.handleWriteFailure(row.level, result.status);
+      await this.reloadCalibrationRow(row);
+      return;
+    }
+    await this.reloadCalibrationRow(row, levelValue, litreValue);
+  }
+
+  async loadCalibrationRow(row: CalibrationRow): Promise<void> {
+    await this.reloadCalibrationRow(row);
   }
 
   statusClass(status: number): string {
@@ -701,7 +745,12 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
-    if (key === 'litreMeter.int.tankValue') {
+    if (key === 'litreMeter.int.fullValue') {
+      this.litreMeter.update((current) => ({ ...current, fullValue: value }));
+      return;
+    }
+
+    if (key === 'litreMeter.tankValue' || key === 'litreMeter.int.tankValue') {
       this.litreMeter.update((current) => ({ ...current, tankValue: value }));
       return;
     }
@@ -738,7 +787,11 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private loadSettings(): void {
+    this.loadLitreMeterCalibrationSettings();
     this.settingsDevices.forEach((device) => {
+      if (device.id === 'litreMeter') {
+        return;
+      }
       device.entries.forEach((entry) => {
         if (entry.type === 'list') {
           this.fetchListEntryValues(entry).then((values) => {
@@ -753,6 +806,47 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
         });
       });
     });
+  }
+
+  private async loadLitreMeterCalibrationSettings(): Promise<void> {
+    const rows: CalibrationRow[] = [];
+    const entries: SettingsEntry[] = [];
+
+    for (let index = 0; index < this.maxCalibrationEntryCount; index += 1) {
+      const level = this.createCalibrationEntry('Level', index);
+      const litre = this.createCalibrationEntry('Litre', index);
+      const [levelValue, litreValue] = await Promise.all([
+        this.fetchEntryValue(level.key),
+        this.fetchEntryValue(litre.key)
+      ]);
+
+      if ((levelValue === undefined || levelValue === null) && (litreValue === undefined || litreValue === null)) {
+        break;
+      }
+
+      entries.push(level, litre);
+      rows.push({ index, level, litre });
+      this.settingsEntryIndex.set(level.key, level);
+      this.settingsEntryIndex.set(litre.key, litre);
+      this.applyEntryValue(level.key, levelValue ?? '', true);
+      this.applyEntryValue(litre.key, litreValue ?? '', true);
+    }
+
+    const device = this.settingsDevices.find((item) => item.id === 'litreMeter');
+    if (device) {
+      device.entries = entries;
+    }
+    this.litreMeterCalibrationRows.set(rows);
+  }
+
+  private createCalibrationEntry(kind: 'Level' | 'Litre', index: number): SettingsEntry {
+    return {
+      key: `litreMeter.config.cal${kind}${index}`,
+      label: kind === 'Level' ? `Уровень ${index}` : `Литры ${index}`,
+      section: 'config',
+      type: 'number',
+      unit: kind === 'Litre' ? 'л' : undefined
+    };
   }
 
   private applyEntryValue(key: string, value: unknown, updateDraft: boolean): void {
@@ -811,6 +905,19 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
     return value;
   }
 
+  private isEmptyDraft(entry: SettingsEntry, value: unknown): boolean {
+    if (entry.type === 'bool' || entry.type === 'list') {
+      return false;
+    }
+    if (value === null || value === undefined) {
+      return true;
+    }
+    if (typeof value === 'string') {
+      return value.trim() === '';
+    }
+    return false;
+  }
+
   private async fetchEntryValue(key: string): Promise<unknown | undefined> {
     try {
       const response = await fetch(`/entry?q=${encodeURIComponent(key)}`);
@@ -835,6 +942,7 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
             const val = (data as Record<string, unknown>)[key];
             return val === null ? undefined : val;
           }
+          return undefined;
         }
         return data;
       }
@@ -920,9 +1028,28 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
     this.resetEntry(entry);
   }
 
+  private async reloadCalibrationRow(
+    row: CalibrationRow,
+    fallbackLevel?: unknown,
+    fallbackLitre?: unknown
+  ): Promise<void> {
+    const [levelValue, litreValue] = await Promise.all([
+      this.fetchEntryValue(row.level.key),
+      this.fetchEntryValue(row.litre.key)
+    ]);
+    this.applyEntryValue(row.level.key, levelValue ?? fallbackLevel ?? '', true);
+    this.applyEntryValue(row.litre.key, litreValue ?? fallbackLitre ?? '', true);
+  }
+
   private handleWriteFailure(entry: SettingsEntry, status: number): void {
     const statusLabel = status === 0 ? 'network' : String(status);
     const message = `Ошибка сохранения ${entry.key}: HTTP ${statusLabel}`;
+    this.handleTickerMessage(message);
+    this.showToast(message);
+  }
+
+  private handleEmptyDraft(entry: SettingsEntry): void {
+    const message = `Пустое значение не сохранено: ${entry.key}`;
     this.handleTickerMessage(message);
     this.showToast(message);
   }
